@@ -523,7 +523,7 @@
   // ---------- brand mark (used on splash + auth) ----------
   function brandMark(size) {
     const s = size || 64;
-    return '<img src="icons/logo.png" width="' + s + '" height="' + s + '" alt="Rep-Eat" style="display:block;border-radius:22%">';
+    return '<img src="icons/logo.png" width="' + s + '" height="' + s + '" alt="Rep-Eat" style="display:block">';
   }
 
   // ---------- splash + auth ----------
@@ -532,7 +532,7 @@
 
   function renderSplash() {
     navEl.innerHTML = ''; toastEl.innerHTML = '';
-    screenEl.innerHTML = '<div style="min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px">' +
+    screenEl.innerHTML = '<div style="min-height:100%;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px">' +
       brandMark(120) +
       '<div style="font-size:13px;color:var(--text-tertiary)">Cargando…</div></div>';
   }
@@ -548,7 +548,7 @@
     navEl.innerHTML = ''; toastEl.innerHTML = '';
     const isLogin = authMode === 'login';
     screenEl.innerHTML =
-      '<div class="fadein" style="padding:36px 24px 40px;min-height:100%;display:flex;flex-direction:column;justify-content:center">' +
+      '<div class="fadein" style="padding:36px 24px 40px;min-height:100%;background:#000;display:flex;flex-direction:column;justify-content:center">' +
       '<div style="display:flex;flex-direction:column;align-items:center;margin-bottom:26px">' + brandMark(112) +
       '<div style="font-size:14px;color:var(--text-secondary);text-align:center;margin-top:16px;line-height:1.5">Registra tus series y tu nutrición.<br>Progresa con datos, no con suposiciones.</div></div>' +
       '<button type="button" id="auth-google" style="' + oauthBtnStyle + '">' + GOOGLE_SVG + '<span>Continuar con Google</span></button>' +
