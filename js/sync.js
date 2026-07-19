@@ -9,7 +9,8 @@
   const hasClient = !!(window.supabase && cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY);
   const client = hasClient
     ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
-        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+        // detectSessionInUrl lets supabase-js complete the OAuth redirect (Google/Apple)
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' },
       })
     : null;
 
@@ -109,6 +110,16 @@
       if (error) return { ok: false, error: error.message };
       userId = data.user ? data.user.id : null;
       return { ok: true, session: data.session, needsConfirmation: !data.session };
+    } catch (e) { return { ok: false, error: String(e.message || e) }; }
+  }
+
+  async function signInWithProvider(provider) {
+    if (!client) return { ok: false, error: 'Sin conexión con el servidor.' };
+    try {
+      const redirectTo = window.location.origin + window.location.pathname;
+      const { error } = await client.auth.signInWithOAuth({ provider: provider, options: { redirectTo: redirectTo } });
+      if (error) return { ok: false, error: error.message };
+      return { ok: true }; // the browser is now redirecting to the provider
     } catch (e) { return { ok: false, error: String(e.message || e) }; }
   }
 
@@ -298,7 +309,7 @@
     available: hasClient,
     client: client,
     getUserId: function () { return userId; },
-    init: init, onAuth: onAuth, signUp: signUp, signIn: signIn, signOut: signOut,
+    init: init, onAuth: onAuth, signUp: signUp, signIn: signIn, signInWithProvider: signInWithProvider, signOut: signOut,
     loadUserData: loadUserData, saveProfile: saveProfile, saveRoutine: saveRoutine,
     ensureSession: ensureSession, logSet: logSet, endSession: endSession,
     addNutrition: addNutrition, removeNutrition: removeNutrition,
