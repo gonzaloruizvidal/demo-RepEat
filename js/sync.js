@@ -9,8 +9,10 @@
   const hasClient = !!(window.supabase && cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY);
   const client = hasClient
     ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
-        // detectSessionInUrl lets supabase-js complete the OAuth redirect (Google/Apple)
-        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' },
+        // detectSessionInUrl lets supabase-js complete the OAuth redirect (Google).
+        // 'implicit' returns the tokens in the URL hash (no PKCE code-verifier to
+        // persist across the redirect) — more robust for a static PWA on Safari.
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' },
       })
     : null;
 
@@ -92,6 +94,17 @@
       if (session && session.user) { userId = session.user.id; return { authed: true, user: session.user }; }
       return { authed: false, user: null };
     } catch (e) { console.warn('[sync] init failed', e); return { authed: false, user: null }; }
+  }
+
+  // current session (used to poll for the session settling after an OAuth redirect)
+  async function currentSession() {
+    if (!client) return null;
+    try {
+      const { data } = await client.auth.getSession();
+      const session = data && data.session;
+      if (session && session.user) { userId = session.user.id; return session; }
+    } catch (e) { /* ignore */ }
+    return null;
   }
 
   function onAuth(cb) {
@@ -309,7 +322,7 @@
     available: hasClient,
     client: client,
     getUserId: function () { return userId; },
-    init: init, onAuth: onAuth, signUp: signUp, signIn: signIn, signInWithProvider: signInWithProvider, signOut: signOut,
+    init: init, currentSession: currentSession, onAuth: onAuth, signUp: signUp, signIn: signIn, signInWithProvider: signInWithProvider, signOut: signOut,
     loadUserData: loadUserData, saveProfile: saveProfile, saveRoutine: saveRoutine,
     ensureSession: ensureSession, logSet: logSet, endSession: endSession,
     addNutrition: addNutrition, removeNutrition: removeNutrition,

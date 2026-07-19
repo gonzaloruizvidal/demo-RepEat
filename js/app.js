@@ -529,6 +529,7 @@
   // ---------- splash + auth ----------
   let authMode = 'login'; // 'login' | 'register'
   let authMounted = false;
+  let bootAuthError = ''; // message to surface on the login screen after a failed OAuth return
 
   function renderSplash() {
     navEl.innerHTML = ''; toastEl.innerHTML = '';
@@ -571,6 +572,7 @@
     });
     document.getElementById('auth-form').addEventListener('submit', onAuthSubmit);
     document.getElementById('auth-google').addEventListener('click', function () { onOAuth('google'); });
+    if (bootAuthError) { authMsg(bootAuthError); bootAuthError = ''; }
   }
 
   async function onOAuth(provider) {
@@ -705,17 +707,34 @@
     } catch (e) { /* ignore */ }
   }
 
+  // did we just come back from an OAuth provider redirect?
+  function isOAuthReturn() {
+    try { return /[?#].*(code=|access_token=|refresh_token=|error=|provider_token=)/.test(location.href); }
+    catch (e) { return false; }
+  }
+  // poll for the session settling shortly after the redirect
+  async function waitForSession(ms) {
+    const start = Date.now();
+    while (Date.now() - start < ms) {
+      if (S.getState().authStatus === 'signedIn') return true;
+      const session = await Sync.currentSession();
+      if (session) { await afterSignIn(session.user); return true; }
+      await new Promise(function (r) { setTimeout(r, 400); });
+    }
+    return false;
+  }
+
   // ---------- boot ----------
   async function boot() {
     S.subscribe(render);
     if (Sync && Sync.available) {
       Sync.onAuth(function (event, session) {
         if (event === 'SIGNED_OUT') { authMode = 'login'; S.signOutReset(); return; }
-        // fires after an OAuth (Google/Apple) redirect completes; email flow is
-        // driven explicitly, so guard against loading twice.
-        if (event === 'SIGNED_IN') {
-          const st = S.getState().authStatus;
-          if (st !== 'signedIn' && st !== 'loading' && !hydrating) { afterSignIn(session && session.user); }
+        // Any event that carries a session should open the app. INITIAL_SESSION is
+        // what fires when the OAuth redirect session is already set before we
+        // subscribed; SIGNED_IN / TOKEN_REFRESHED cover the live cases.
+        if (session && session.user && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED')) {
+          if (S.getState().authStatus !== 'signedIn' && !hydrating) { afterSignIn(session.user); }
         }
       });
       S.setAuth('loading', null);
@@ -724,6 +743,13 @@
       if (res.authed) {
         await afterSignIn(res.user);
         applyShortcut();
+      } else if (isOAuthReturn()) {
+        // session may still be settling after the provider redirect — wait for it
+        const ok = await waitForSession(8000);
+        if (!ok && S.getState().authStatus !== 'signedIn') {
+          bootAuthError = 'No se pudo completar el inicio de sesión. Inténtalo de nuevo.';
+          S.setState({ authStatus: 'signedOut', screen: 'auth' });
+        }
       } else if (S.getState().authStatus !== 'signedIn') {
         S.setState({ authStatus: 'signedOut', screen: 'auth' });
       }
