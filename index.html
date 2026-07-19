@@ -46,10 +46,25 @@
         el.innerHTML = UI.icon('signal', { size: 16 }) + UI.icon('wifi', { size: 16 }) + UI.icon('battery-full', { size: 22 });
       }
     })();
-    // service worker registration
+    // service worker registration + auto-apply updates
     if ('serviceWorker' in navigator) {
+      // Only auto-reload when an update REPLACES an already-active worker (not on
+      // first install), so a fresh visit never reloads mid-boot.
+      if (navigator.serviceWorker.controller) {
+        var swRefreshing = false;
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          if (swRefreshing) return;
+          swRefreshing = true;
+          window.location.reload();
+        });
+      }
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('service-worker.js').catch(function (e) {
+        navigator.serviceWorker.register('service-worker.js').then(function (reg) {
+          // check for a newer version whenever the tab regains focus
+          document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible' && reg.update) { try { reg.update(); } catch (e) {} }
+          });
+        }).catch(function (e) {
           console.warn('SW registration failed', e);
         });
       });

@@ -1,5 +1,5 @@
 /* Rep-Eat service worker — offline-first app shell + runtime font caching. */
-const VERSION = 'repeat-v3';
+const VERSION = 'repeat-v4';
 const APP_CACHE = 'repeat-app-' + VERSION;
 const RUNTIME_CACHE = 'repeat-runtime-' + VERSION;
 
