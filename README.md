@@ -44,16 +44,16 @@ La app se conecta al proyecto Supabase **demo-RepEat**. La configuración vive e
 `js/config.js` (`SUPABASE_URL` + clave *anon* publicable, segura para el cliente porque el
 acceso real lo controla RLS en la base de datos).
 
-**Autenticación**: email + contraseña **y** login social con **Google** y **Apple**
-(Supabase Auth). Al registrarse, un trigger crea automáticamente la fila de `profiles`. Si
-el proyecto tiene activada la confirmación de email, la app muestra "revisa tu correo" y
-permite iniciar sesión tras confirmar.
+**Autenticación**: email + contraseña **y** login con **Google** (Supabase Auth). Al
+registrarse, un trigger crea automáticamente la fila de `profiles`. Si el proyecto tiene
+activada la confirmación de email, la app muestra "revisa tu correo" y permite iniciar
+sesión tras confirmar.
 
-### Login con Google / Apple — configuración en Supabase
+### Login con Google — configuración en Supabase
 
-Los botones ya están en la app (`signInWithOAuth` con flujo PKCE y redirección de vuelta a
-la propia app). Para que funcionen hay que **habilitar cada proveedor en el panel de
-Supabase** — esto no se puede hacer desde el código:
+El botón ya está en la app (`signInWithOAuth` con flujo PKCE y redirección de vuelta a la
+propia app). Para que funcione hay que **habilitar el proveedor en el panel de Supabase** —
+esto no se puede hacer desde el código:
 
 1. **URLs de redirección**: Supabase → *Authentication* → *URL Configuration* → añade en
    *Redirect URLs* la URL donde sirves la app (p. ej. `http://localhost:8000` para pruebas y
@@ -63,11 +63,8 @@ Supabase** — esto no se puede hacer desde el código:
    *Authorized redirect URIs* pon `https://lxkcskvwvmblsgfaacqb.supabase.co/auth/v1/callback`.
    Copia *Client ID* y *Client Secret* en Supabase → *Authentication* → *Providers* → *Google*
    y actívalo.
-3. **Apple**: requiere estar en el *Apple Developer Program* (99 $/año). Crea un *Service ID*
-   y una *Sign in with Apple key*, y pega los datos en Supabase → *Providers* → *Apple*. Usa
-   el mismo callback `.../auth/v1/callback`.
 
-Hasta que un proveedor esté configurado, su botón devolverá un error de "proveedor no
+Hasta que el proveedor esté configurado, el botón devolverá un error de "proveedor no
 habilitado" (Supabase). El login por email funciona sin ninguna configuración extra.
 
 **Qué se sincroniza** (todo *best-effort*: si falla la red, la UI sigue con la copia local):

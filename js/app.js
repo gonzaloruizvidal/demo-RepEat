@@ -545,9 +545,8 @@
 
   const inputStyle = 'width:100%;background:var(--bg-inset);border:1px solid var(--border-default);border-radius:12px;padding:14px 14px;color:var(--text-primary);font-size:15px;font-family:var(--font-body);margin-bottom:12px;outline:none';
 
-  // brand marks for the OAuth buttons (inline SVG)
+  // brand mark for the Google OAuth button (inline SVG)
   const GOOGLE_SVG = '<svg width="18" height="18" viewBox="0 0 48 48" style="flex-shrink:0"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3c-1.6 4.7-6.1 8-11.3 8-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.5 6.5 29.5 4.5 24 4.5 13.2 4.5 4.5 13.2 4.5 24S13.2 43.5 24 43.5 43.5 34.8 43.5 24c0-1.2-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.5 6.5 29.5 4.5 24 4.5 16.3 4.5 9.7 8.9 6.3 14.7z"/><path fill="#4CAF50" d="M24 43.5c5.4 0 10.3-2 13.9-5.3l-6.4-5.4c-2 1.5-4.6 2.4-7.5 2.4-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.6 39 16.3 43.5 24 43.5z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.2 4.2-4.1 5.6l6.4 5.4c-.5.4 6.9-5 6.9-15 0-1.2-.1-2.3-.4-3.5z"/></svg>';
-  const APPLE_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" style="flex-shrink:0"><path d="M17.05 12.53c-.02-2.02 1.65-2.99 1.73-3.04-.94-1.38-2.41-1.57-2.93-1.59-1.25-.13-2.44.73-3.07.73-.63 0-1.61-.71-2.65-.69-1.36.02-2.62.79-3.32 2.01-1.42 2.46-.36 6.1 1.02 8.09.67.98 1.47 2.08 2.53 2.04 1.02-.04 1.4-.66 2.63-.66 1.22 0 1.57.66 2.65.64 1.09-.02 1.79-1 2.46-1.98.77-1.13 1.09-2.23 1.11-2.29-.02-.01-2.13-.82-2.15-3.24zM15.03 6.29c.56-.68.94-1.62.83-2.56-.81.03-1.79.54-2.37 1.22-.52.6-.97 1.56-.85 2.48.9.07 1.83-.46 2.39-1.14z"/></svg>';
   const oauthBtnStyle = 'width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:13px 16px;border-radius:12px;font-family:var(--font-body);font-weight:600;font-size:15px;cursor:pointer;transition:var(--transition-fast);margin-bottom:10px;background:var(--bg-elevated);border:1px solid var(--border-default);color:var(--text-primary)';
 
   function mountAuth() {
@@ -560,7 +559,6 @@
       '<div style="font-family:var(--font-display);font-weight:700;font-size:26px;color:var(--text-primary);letter-spacing:-.02em;margin-top:14px">Rep-Eat</div>' +
       '<div style="font-size:14px;color:var(--text-secondary);text-align:center;margin-top:6px;line-height:1.5">Registra tus series y tu nutrición.<br>Progresa con datos, no con suposiciones.</div></div>' +
       '<button type="button" id="auth-google" style="' + oauthBtnStyle + '">' + GOOGLE_SVG + '<span>Continuar con Google</span></button>' +
-      '<button type="button" id="auth-apple" style="' + oauthBtnStyle + '">' + APPLE_SVG + '<span>Continuar con Apple</span></button>' +
       '<div style="display:flex;align-items:center;gap:12px;margin:14px 0 16px"><div style="flex:1;height:1px;background:var(--border-subtle)"></div><span style="font-size:12px;color:var(--text-tertiary)">o con email</span><div style="flex:1;height:1px;background:var(--border-subtle)"></div></div>' +
       '<form id="auth-form" autocomplete="on">' +
       (isLogin ? '' : '<input id="auth-name" type="text" placeholder="Nombre" autocomplete="name" style="' + inputStyle + '">') +
@@ -580,7 +578,6 @@
     });
     document.getElementById('auth-form').addEventListener('submit', onAuthSubmit);
     document.getElementById('auth-google').addEventListener('click', function () { onOAuth('google'); });
-    document.getElementById('auth-apple').addEventListener('click', function () { onOAuth('apple'); });
   }
 
   async function onOAuth(provider) {
