@@ -8,6 +8,7 @@
   function seedState() {
     return {
       screen: 'onboarding', tab: 'home', obStep: 0, firstRun: true,
+      authStatus: 'loading', user: null,
       profile: { name: 'Álex', disciplina: 'gimnasio', objetivo: 'volumen', peso: 78, pesoObjetivo: 82, prefs: ['omnivoro'], nutricion: true, nivel: 'intermedio', frecuencia: 4 },
       plan: 'free',
       activeIdx: 0, curReps: 8, curWeight: 82.5, setType: 'work',
@@ -72,10 +73,19 @@
   function persist() {
     try {
       const copy = Object.assign({}, state);
-      delete copy.toast;
+      delete copy.toast; delete copy.authStatus; delete copy.user;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(copy));
     } catch (e) { /* storage full / private mode — ignore */ }
   }
+
+  // debounce helper for chatty writes (steppers, routine edits)
+  const timers = {};
+  function debounce(key, fn, ms) {
+    clearTimeout(timers[key]);
+    timers[key] = setTimeout(fn, ms == null ? 600 : ms);
+  }
+  function sync() { return window.Sync; }
+  function authed() { const S = window.Sync; return !!(S && S.available && S.getUserId()); }
 
   function notify() { subs.forEach(function (fn) { fn(state); }); }
 
@@ -92,6 +102,41 @@
   function getState() { return state; }
   function reset() { state = seedState(); persist(); notify(); }
 
+  // ---------- auth / hydration ----------
+  function setAuth(status, user) { setState({ authStatus: status, user: user || null }); }
+
+  // merge server data (from Sync.loadUserData) into local state.
+  // Tolerates a null / partial fragment (offline or failed load) by keeping
+  // the local copy and routing a still-onboarding user to onboarding.
+  function hydrate(frag) {
+    frag = frag || {};
+    setState(function (s) {
+      const nutri = Object.assign({}, s.nutri);
+      if (frag.nutriGoals) nutri.goals = frag.nutriGoals;
+      if (frag.meals) nutri.meals = frag.meals;
+      if (frag.presets && frag.presets.length) nutri.presets = frag.presets;
+      const firstRun = (typeof frag.firstRun === 'boolean') ? frag.firstRun : s.firstRun;
+      const patch = {
+        authStatus: 'signedIn',
+        profile: Object.assign({}, s.profile, frag.profile || {}),
+        nutri: nutri,
+        firstRun: firstRun,
+        screen: firstRun ? 'onboarding' : 'home',
+        tab: 'home', obStep: 0,
+      };
+      if (frag.plan) patch.plan = frag.plan;
+      if (frag.exercises && frag.exercises.length) { patch.exercises = frag.exercises; patch.activeIdx = 0; }
+      return patch;
+    });
+  }
+
+  // wipe local state on sign-out so the next account starts clean
+  function signOutReset() {
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignore */ }
+    state = Object.assign(seedState(), { authStatus: 'signedOut', screen: 'auth' });
+    notify();
+  }
+
   // ---------- helpers ----------
   function fmtClock(s) { const m = Math.floor(s / 60), ss = s % 60; return m + ':' + String(ss).padStart(2, '0'); }
   function cur() { return state.exercises[state.activeIdx]; }
@@ -100,7 +145,11 @@
   function doneSets() { return state.exercises.reduce(function (a, e) { return a + e.sets.filter(function (s) { return s.logged !== null; }).length; }, 0); }
 
   // ---------- navigation ----------
-  function nav(screen, tab) { setState({ screen: screen, tab: tab || state.tab, toast: null }); }
+  function nav(screen, tab) {
+    // close out a workout session in the DB when leaving the session screen
+    if (state.screen === 'session' && screen !== 'session' && authed()) sync().endSession(state.elapsed);
+    setState({ screen: screen, tab: tab || state.tab, toast: null });
+  }
   function setTab(v) {
     const map = { home: 'home', nutrition: 'nutrition', reports: 'reports', profile: 'profile' };
     nav(map[v] || 'home', v);
@@ -114,22 +163,38 @@
   // ---------- nutrition ----------
   function setAddMeal(v) { setState(function (s) { return { nutri: Object.assign({}, s.nutri, { addSel: v }) }; }); }
   function addFood(food) {
+    const sel = state.nutri.addSel;
+    const item = Object.assign({}, food);
     setState(function (s) {
-      const m = s.nutri.meals, sel = s.nutri.addSel;
-      const nm = Object.assign({}, m); nm[sel] = m[sel].concat([food]);
+      const m = s.nutri.meals;
+      const nm = Object.assign({}, m); nm[sel] = m[sel].concat([item]);
       return { nutri: Object.assign({}, s.nutri, { meals: nm }) };
     });
-    showToast(food.n + ' añadido a ' + state.nutri.addSel);
+    showToast(item.n + ' añadido a ' + sel);
+    if (authed()) {
+      sync().addNutrition(sel, item).then(function (id) {
+        if (!id) return;
+        // attach the DB id to the item so it can be removed later
+        setState(function (s) {
+          const arr = (s.nutri.meals[sel] || []).map(function (x) { return x === item ? Object.assign({}, x, { entry_id: id }) : x; });
+          const nm = Object.assign({}, s.nutri.meals); nm[sel] = arr;
+          return { nutri: Object.assign({}, s.nutri, { meals: nm }) };
+        });
+      });
+    }
   }
   function removeFood(meal, idx) {
+    const removed = state.nutri.meals[meal] && state.nutri.meals[meal][idx];
     setState(function (s) {
       const arr = s.nutri.meals[meal].filter(function (_, i) { return i !== idx; });
       const nm = Object.assign({}, s.nutri.meals); nm[meal] = arr;
       return { nutri: Object.assign({}, s.nutri, { meals: nm }) };
     });
+    if (authed() && removed && removed.entry_id) sync().removeNutrition(removed.entry_id);
   }
 
   // ---------- routine editing ----------
+  function syncRoutine() { if (authed()) debounce('routine', function () { sync().saveRoutine(state.exercises); }, 700); }
   function moveEx(i, dir) {
     setState(function (s) {
       const a = s.exercises.slice(); const j = i + dir;
@@ -137,6 +202,7 @@
       const t = a[i]; a[i] = a[j]; a[j] = t;
       return { exercises: a };
     });
+    syncRoutine();
   }
   function editRep(i, field, delta) {
     setState(function (s) {
@@ -146,13 +212,15 @@
       else { e[field] = Math.max(1, e[field] + delta); if (e.repMin > e.repMax) e.repMax = e.repMin; }
       return { exercises: a };
     });
+    syncRoutine();
   }
-  function removeEx(i) { setState(function (s) { return { exercises: s.exercises.filter(function (_, k) { return k !== i; }) }; }); }
+  function removeEx(i) { setState(function (s) { return { exercises: s.exercises.filter(function (_, k) { return k !== i; }) }; }); syncRoutine(); }
   function addExercise() {
     setState(function (s) {
       return { exercises: s.exercises.concat([{ id: 'e' + Date.now(), name: 'Nuevo ejercicio', short: 'Nuevo', group: 'General', icon: 'dumbbell', disc: s.profile.disciplina, weight: 20, repMin: 8, repMax: 12, sets: [{ type: 'work', target: 10, logged: null }, { type: 'work', target: 10, logged: null }, { type: 'work', target: 10, logged: null }] }]) };
     });
     showToast('Ejercicio añadido a la rutina');
+    syncRoutine();
   }
 
   // ---------- library / detail ----------
@@ -164,8 +232,14 @@
   function choosePlan(p) {
     setState({ plan: p, screen: 'profile', tab: 'profile' });
     showToast(p === 'free' ? 'Plan Free activado' : 'Prueba de 7 días de ' + (p === 'pro' ? 'Pro' : 'Elite') + ' activa');
+    saveProfile();
   }
-  function toggleNutrition() { setState(function (s) { return { profile: Object.assign({}, s.profile, { nutricion: !s.profile.nutricion }) }; }); }
+  function toggleNutrition() { setState(function (s) { return { profile: Object.assign({}, s.profile, { nutricion: !s.profile.nutricion }) }; }); saveProfile(); }
+  function saveProfile(immediate) {
+    if (!authed()) return;
+    if (immediate) sync().saveProfile(state);
+    else debounce('profile', function () { sync().saveProfile(state); }, 600);
+  }
 
   // ---------- session ----------
   function setActive(i) {
@@ -189,6 +263,10 @@
     if (si < 0) { ex.sets.push({ type: s.setType, target: ex.repMax, logged: null }); si = ex.sets.length - 1; }
     ex.sets[si].logged = s.curReps; ex.sets[si].type = s.setType; ex.weight = s.curWeight;
     const isWork = s.setType === 'work';
+    // persist the logged set to the database (best-effort)
+    if (authed()) {
+      sync().logSet({ exercise: ex, setIndex: si, setType: s.setType, targetReps: ex.sets[si].target, loggedReps: s.curReps, weight: s.curWeight, routineName: 'Empuje · Día 2' });
+    }
     let toast = null;
     if (isWork && s.curReps > ex.repMax) toast = 'Rango superado. Sube carga la próxima sesión.';
     else if (isWork && s.curReps >= ex.repMax) toast = 'Superaste tu marca.';
@@ -203,17 +281,18 @@
 
   // ---------- onboarding ----------
   function obNext() {
-    if (state.obStep >= 4) setState({ screen: 'home', tab: 'home', firstRun: false });
+    if (state.obStep >= 4) { setState({ screen: 'home', tab: 'home', firstRun: false }); saveProfile(true); }
     else setState(function (s) { return { obStep: s.obStep + 1 }; });
   }
   function obBack() { setState(function (s) { return { obStep: Math.max(0, s.obStep - 1) }; }); }
-  function setProfile(patch) { setState(function (s) { return { profile: Object.assign({}, s.profile, patch) }; }); }
+  function setProfile(patch) { setState(function (s) { return { profile: Object.assign({}, s.profile, patch) }; }); saveProfile(); }
   function togglePref(p) {
     setState(function (s) {
       const has = s.profile.prefs.includes(p);
       const prefs = has ? s.profile.prefs.filter(function (x) { return x !== p; }) : s.profile.prefs.concat([p]);
       return { profile: Object.assign({}, s.profile, { prefs: prefs }) };
     });
+    saveProfile();
   }
 
   // ---------- clock tick (rest countdown + session elapsed) ----------
@@ -232,6 +311,7 @@
 
   window.Store = {
     getState: getState, setState: setState, subscribe: subscribe, reset: reset,
+    setAuth: setAuth, hydrate: hydrate, signOutReset: signOutReset,
     fmtClock: fmtClock, cur: cur, currentSetIdx: currentSetIdx, totalSets: totalSets, doneSets: doneSets,
     nav: nav, setTab: setTab, showToast: showToast,
     setAddMeal: setAddMeal, addFood: addFood, removeFood: removeFood,

@@ -3,6 +3,7 @@
   'use strict';
   const S = window.Store;
   const U = window.UI;
+  const Sync = window.Sync;
   const { icon, esc, css, Button, IconButton, Badge, Card, StatNumber, ProgressRing, Sparkline, Stepper, Switch, BottomNav, Toast } = U;
 
   // ---- static content ----
@@ -459,6 +460,7 @@
       '<div style="display:flex;flex-direction:column;gap:10px;margin-top:14px">' +
       Button({ variant: 'secondary', size: 'lg', full: true, label: 'Ver dieta y lista de la compra', onClick: () => S.nav('dietPlan') }) +
       Button({ variant: 'ghost', size: 'lg', full: true, label: 'Rehacer onboarding', onClick: () => S.setState({ screen: 'onboarding', obStep: 0 }) }) +
+      (Sync && Sync.available ? Button({ variant: 'ghost', size: 'lg', full: true, label: 'Cerrar sesión', onClick: doSignOut }) : '') +
       '</div></div>';
   }
 
@@ -518,7 +520,128 @@
 
   let lastScreenKey = null;
 
+  // ---------- brand mark (used on splash + auth) ----------
+  function brandMark(size) {
+    const s = size || 64;
+    return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 512 512" style="display:block">' +
+      '<rect width="512" height="512" rx="112" fill="var(--bg-card)"/>' +
+      '<g stroke="var(--accent-primary)" stroke-width="34" stroke-linecap="round" fill="none">' +
+      '<line x1="150" y1="256" x2="362" y2="256"/><line x1="150" y1="196" x2="150" y2="316"/>' +
+      '<line x1="362" y1="196" x2="362" y2="316"/><line x1="104" y1="222" x2="104" y2="290"/>' +
+      '<line x1="408" y1="222" x2="408" y2="290"/></g></svg>';
+  }
+
+  // ---------- splash + auth ----------
+  let authMode = 'login'; // 'login' | 'register'
+  let authMounted = false;
+
+  function renderSplash() {
+    navEl.innerHTML = ''; toastEl.innerHTML = '';
+    screenEl.innerHTML = '<div style="min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px">' +
+      brandMark(72) +
+      '<div style="font-family:var(--font-display);font-weight:700;font-size:22px;color:var(--text-primary);letter-spacing:-.02em">Rep-Eat</div>' +
+      '<div style="font-size:13px;color:var(--text-tertiary)">Cargando…</div></div>';
+  }
+
+  const inputStyle = 'width:100%;background:var(--bg-inset);border:1px solid var(--border-default);border-radius:12px;padding:14px 14px;color:var(--text-primary);font-size:15px;font-family:var(--font-body);margin-bottom:12px;outline:none';
+
+  function mountAuth() {
+    authMounted = true; lastScreenKey = null;
+    navEl.innerHTML = ''; toastEl.innerHTML = '';
+    const isLogin = authMode === 'login';
+    screenEl.innerHTML =
+      '<div class="fadein" style="padding:36px 24px 40px;min-height:100%;display:flex;flex-direction:column;justify-content:center">' +
+      '<div style="display:flex;flex-direction:column;align-items:center;margin-bottom:28px">' + brandMark(64) +
+      '<div style="font-family:var(--font-display);font-weight:700;font-size:26px;color:var(--text-primary);letter-spacing:-.02em;margin-top:14px">Rep-Eat</div>' +
+      '<div style="font-size:14px;color:var(--text-secondary);text-align:center;margin-top:6px;line-height:1.5">Registra tus series y tu nutrición.<br>Progresa con datos, no con suposiciones.</div></div>' +
+      '<form id="auth-form" autocomplete="on">' +
+      (isLogin ? '' : '<input id="auth-name" type="text" placeholder="Nombre" autocomplete="name" style="' + inputStyle + '">') +
+      '<input id="auth-email" type="email" placeholder="Email" autocomplete="email" required style="' + inputStyle + '">' +
+      '<input id="auth-password" type="password" placeholder="Contraseña" autocomplete="' + (isLogin ? 'current-password' : 'new-password') + '" required minlength="6" style="' + inputStyle + '">' +
+      '<div id="auth-msg" style="min-height:18px;font-size:13px;color:var(--negative);margin:2px 2px 12px;line-height:1.4"></div>' +
+      '<button type="submit" id="auth-submit" class="btn btn--primary btn--lg btn--full"><span>' + (isLogin ? 'Entrar' : 'Crear cuenta') + '</span></button>' +
+      '</form>' +
+      '<div style="text-align:center;margin-top:18px;font-size:14px;color:var(--text-secondary)">' +
+      (isLogin ? '¿No tienes cuenta? ' : '¿Ya tienes cuenta? ') +
+      '<span id="auth-toggle" style="color:var(--accent-primary);cursor:pointer;font-weight:600">' + (isLogin ? 'Regístrate' : 'Inicia sesión') + '</span></div>' +
+      '</div>';
+
+    document.getElementById('auth-toggle').addEventListener('click', function () {
+      authMode = isLogin ? 'register' : 'login';
+      mountAuth();
+    });
+    document.getElementById('auth-form').addEventListener('submit', onAuthSubmit);
+  }
+
+  function authMsg(text, tone) {
+    const el = document.getElementById('auth-msg');
+    if (el) { el.textContent = text || ''; el.style.color = tone === 'ok' ? 'var(--accent-primary)' : 'var(--negative)'; }
+  }
+  function authBusy(on, label) {
+    const btn = document.getElementById('auth-submit');
+    if (btn) { btn.disabled = !!on; btn.querySelector('span').textContent = on ? 'Un momento…' : label; }
+  }
+
+  async function onAuthSubmit(e) {
+    e.preventDefault();
+    const isLogin = authMode === 'login';
+    const email = (document.getElementById('auth-email').value || '').trim();
+    const password = document.getElementById('auth-password').value || '';
+    const nameEl = document.getElementById('auth-name');
+    const name = nameEl ? (nameEl.value || '').trim() : '';
+    if (!email || password.length < 6) { authMsg('Introduce un email y una contraseña de al menos 6 caracteres.'); return; }
+    authMsg(''); authBusy(true, isLogin ? 'Entrar' : 'Crear cuenta');
+    try {
+      const res = isLogin ? await Sync.signIn(email, password) : await Sync.signUp(email, password, name);
+      if (!res.ok) { authBusy(false, isLogin ? 'Entrar' : 'Crear cuenta'); authMsg(translateAuthError(res.error)); return; }
+      if (res.needsConfirmation) {
+        authBusy(false, 'Crear cuenta');
+        authMsg('Cuenta creada. Revisa tu correo para confirmarla y luego inicia sesión.', 'ok');
+        authMode = 'login';
+        setTimeout(mountAuth, 1800);
+        return;
+      }
+      await afterSignIn(res.session ? res.session.user : null);
+    } catch (err) {
+      authBusy(false, isLogin ? 'Entrar' : 'Crear cuenta');
+      authMsg('No se pudo conectar. Inténtalo de nuevo.');
+    }
+  }
+
+  function translateAuthError(msg) {
+    const m = (msg || '').toLowerCase();
+    if (m.includes('failed to fetch') || m.includes('load failed') || m.includes('network')) return 'Sin conexión con el servidor. Comprueba tu red e inténtalo de nuevo.';
+    if (m.includes('invalid login')) return 'Email o contraseña incorrectos.';
+    if (m.includes('already registered') || m.includes('already been registered') || m.includes('user already')) return 'Ese email ya tiene una cuenta. Inicia sesión.';
+    if (m.includes('email') && m.includes('confirm')) return 'Confirma tu email antes de entrar.';
+    if (m.includes('password')) return 'La contraseña no cumple los requisitos (mínimo 6 caracteres).';
+    if (m.includes('rate limit')) return 'Demasiados intentos. Espera un momento.';
+    return msg || 'Algo salió mal.';
+  }
+
+  async function afterSignIn(user) {
+    authMounted = false;
+    S.setAuth('loading', user); // render() shows the splash while we load
+    let frag = null;
+    try { frag = await Sync.loadUserData(); } catch (e) { /* offline — use local cache */ }
+    S.hydrate(frag); // sets authStatus 'signedIn' and the initial screen
+  }
+
+  async function doSignOut() {
+    try { await Sync.signOut(); } catch (e) { /* ignore */ }
+    authMode = 'login';
+    S.signOutReset();
+  }
+
   function render(s) {
+    // auth gating — only when a Supabase backend is configured
+    if (Sync && Sync.available && s.authStatus !== 'signedIn') {
+      if (s.authStatus === 'loading') { renderSplash(); }
+      else if (!authMounted) { mountAuth(); }
+      return;
+    }
+    authMounted = false;
+
     U.resetHandlers();
     const fn = SCREENS[s.screen] || screenHome;
     // fade only on screen change (matches original key="{{ screen }}")
@@ -545,18 +668,42 @@
     if (t) U.callHandler(t.getAttribute('data-change'), e);
   });
 
-  // honor manifest shortcuts (?screen=session|nutrition) on launch
-  try {
-    const q = new URLSearchParams(location.search).get('screen');
-    if (q && SCREENS[q] && !S.getState().firstRun) {
-      const tabFor = { home: 'home', nutrition: 'nutrition', reports: 'reports', profile: 'profile' };
-      S.nav(q, tabFor[q] || S.getState().tab);
-    }
-  } catch (e) { /* ignore */ }
+  function applyShortcut() {
+    // honor manifest shortcuts (?screen=session|nutrition) on launch
+    try {
+      const q = new URLSearchParams(location.search).get('screen');
+      if (q && SCREENS[q] && !S.getState().firstRun) {
+        const tabFor = { home: 'home', nutrition: 'nutrition', reports: 'reports', profile: 'profile' };
+        S.nav(q, tabFor[q] || S.getState().tab);
+      }
+    } catch (e) { /* ignore */ }
+  }
 
-  S.subscribe(render);
-  render(S.getState());
+  // ---------- boot ----------
+  async function boot() {
+    S.subscribe(render);
+    if (Sync && Sync.available) {
+      // react to sign-out happening elsewhere (e.g. token revoked / another tab)
+      Sync.onAuth(function (event) { if (event === 'SIGNED_OUT') { authMode = 'login'; S.signOutReset(); } });
+      S.setAuth('loading', null);
+      let res = { authed: false, user: null };
+      try { res = await Sync.init(); } catch (e) { /* ignore */ }
+      if (res.authed) {
+        await afterSignIn(res.user);
+        applyShortcut();
+      } else {
+        S.setState({ authStatus: 'signedOut', screen: 'auth' });
+      }
+    } else {
+      // local-only mode (no backend configured): behave like the standalone PWA
+      S.setState({ authStatus: 'signedIn' });
+      applyShortcut();
+      render(S.getState());
+    }
+  }
+
+  boot();
 
   // expose for debugging
-  window.__repeat = { Store: S };
+  window.__repeat = { Store: S, Sync: Sync };
 })();

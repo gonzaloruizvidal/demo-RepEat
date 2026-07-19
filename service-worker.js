@@ -1,5 +1,5 @@
 /* Rep-Eat service worker — offline-first app shell + runtime font caching. */
-const VERSION = 'repeat-v1';
+const VERSION = 'repeat-v2';
 const APP_CACHE = 'repeat-app-' + VERSION;
 const RUNTIME_CACHE = 'repeat-runtime-' + VERSION;
 
@@ -11,6 +11,9 @@ const APP_SHELL = [
   './css/app.css',
   './js/icons.js',
   './js/ui.js',
+  './js/vendor/supabase.js',
+  './js/config.js',
+  './js/sync.js',
   './js/store.js',
   './js/app.js',
   './icons/favicon.svg',

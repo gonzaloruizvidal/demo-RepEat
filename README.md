@@ -28,11 +28,47 @@ y de su design system, sin dependencias de framework ni paso de build.
 - **Lógica real de entrenamiento**: registrar una serie avanza al siguiente set/ejercicio,
   arranca el descanso, y muestra el aviso de "sube +2.5 kg" cuando superas el rango.
 - **Nutrición reactiva**: al añadir/quitar alimentos se recalculan calorías, macros y score.
+- **Cuentas de usuario y backend en Supabase**: registro/login por email, con los datos
+  (perfil, rutina, series registradas, nutrición) guardados en PostgreSQL y protegidos por
+  Row Level Security — cada usuario solo ve lo suyo.
 - **Instalable** en el inicio (Android / iOS / escritorio) con manifest e iconos.
-- **Offline-first**: un service worker precachea el *app shell* y sirve la app sin red.
-- **Estado persistente** en `localStorage` — tu sesión y ajustes sobreviven al recargar.
-- **Sin dependencias externas en runtime**: los iconos de Lucide van incrustados localmente
-  (34 iconos, ~5 KB) y las fuentes de Google se cachean tras la primera carga.
+- **Offline-first**: un service worker precachea el *app shell* y sirve la app sin red;
+  `localStorage` mantiene una copia local que sobrevive al recargar y funciona sin conexión.
+- **Sin dependencias externas en runtime**: los iconos de Lucide (34, ~5 KB) y el cliente
+  `@supabase/supabase-js` van incrustados localmente; las fuentes de Google se cachean tras
+  la primera carga.
+
+## Backend (Supabase)
+
+La app se conecta al proyecto Supabase **demo-RepEat**. La configuración vive en
+`js/config.js` (`SUPABASE_URL` + clave *anon* publicable, segura para el cliente porque el
+acceso real lo controla RLS en la base de datos).
+
+**Autenticación**: email + contraseña (Supabase Auth). Al registrarse, un trigger crea
+automáticamente la fila de `profiles`. Si el proyecto tiene activada la confirmación de
+email, la app muestra "revisa tu correo" y permite iniciar sesión tras confirmar.
+
+**Qué se sincroniza** (todo *best-effort*: si falla la red, la UI sigue con la copia local):
+
+| Acción en la app | Tabla en Supabase |
+|---|---|
+| Completar onboarding / editar perfil / plan | `profiles` (+ `body_measurements` con el peso) |
+| Editar la rutina (lastre, rango, orden, añadir/quitar) | `routines` + `routine_exercises` |
+| Registrar una serie durante la sesión | `workout_sessions` + `workout_sets` |
+| Añadir / quitar un alimento | `nutrition_entries` |
+
+Al iniciar sesión por primera vez se crea una rutina por defecto ("Empuje · Día 2") a partir
+del catálogo global de ejercicios, y se cargan el perfil, la rutina, la nutrición del día y
+los presets de alimentos.
+
+**Para desactivar la confirmación de email** (recomendado para la demo): en el panel de
+Supabase → *Authentication* → *Providers* → *Email* → desactiva "Confirm email". Así el
+registro inicia sesión al instante.
+
+> Nota: la sincronización con el backend no pudo ejercitarse desde el entorno de build
+> (la política de red bloquea `supabase.co`). El esquema, las políticas RLS y los datos
+> semilla sí se verificaron contra el proyecto; la inicialización del cliente, el renderizado
+> de las pantallas de auth y la degradación sin conexión se verificaron en navegador.
 
 ## Cómo ejecutar
 
@@ -60,8 +96,12 @@ css/
 js/
   icons.js               Iconos Lucide incrustados (solo los usados)
   ui.js                  Helpers de render + componentes (Button, Card, Stepper, ProgressRing…)
-  store.js               Estado, lógica de negocio y persistencia
-  app.js                 Renderizado de pantallas y bucle de render
+  config.js              Configuración de Supabase (URL + clave anon publicable)
+  sync.js                Capa de auth + sincronización con Supabase (mapea estado <-> tablas)
+  store.js               Estado, lógica de negocio y persistencia (+ hooks de sync)
+  app.js                 Pantallas, bucle de render, pantalla de login/registro y arranque
+  vendor/
+    supabase.js          Cliente @supabase/supabase-js incrustado (offline)
 icons/                   Iconos de la app (192/512, maskable, apple-touch, favicon)
 screenshots/             Capturas de las pantallas
 ```
