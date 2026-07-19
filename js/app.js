@@ -523,12 +523,7 @@
   // ---------- brand mark (used on splash + auth) ----------
   function brandMark(size) {
     const s = size || 64;
-    return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 512 512" style="display:block">' +
-      '<rect width="512" height="512" rx="112" fill="var(--bg-card)"/>' +
-      '<g stroke="var(--accent-primary)" stroke-width="34" stroke-linecap="round" fill="none">' +
-      '<line x1="150" y1="256" x2="362" y2="256"/><line x1="150" y1="196" x2="150" y2="316"/>' +
-      '<line x1="362" y1="196" x2="362" y2="316"/><line x1="104" y1="222" x2="104" y2="290"/>' +
-      '<line x1="408" y1="222" x2="408" y2="290"/></g></svg>';
+    return '<img src="icons/logo.png" width="' + s + '" height="' + s + '" alt="Rep-Eat" style="display:block;border-radius:22%">';
   }
 
   // ---------- splash + auth ----------
@@ -537,9 +532,8 @@
 
   function renderSplash() {
     navEl.innerHTML = ''; toastEl.innerHTML = '';
-    screenEl.innerHTML = '<div style="min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px">' +
-      brandMark(72) +
-      '<div style="font-family:var(--font-display);font-weight:700;font-size:22px;color:var(--text-primary);letter-spacing:-.02em">Rep-Eat</div>' +
+    screenEl.innerHTML = '<div style="min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px">' +
+      brandMark(120) +
       '<div style="font-size:13px;color:var(--text-tertiary)">Cargando…</div></div>';
   }
 
@@ -555,9 +549,8 @@
     const isLogin = authMode === 'login';
     screenEl.innerHTML =
       '<div class="fadein" style="padding:36px 24px 40px;min-height:100%;display:flex;flex-direction:column;justify-content:center">' +
-      '<div style="display:flex;flex-direction:column;align-items:center;margin-bottom:28px">' + brandMark(64) +
-      '<div style="font-family:var(--font-display);font-weight:700;font-size:26px;color:var(--text-primary);letter-spacing:-.02em;margin-top:14px">Rep-Eat</div>' +
-      '<div style="font-size:14px;color:var(--text-secondary);text-align:center;margin-top:6px;line-height:1.5">Registra tus series y tu nutrición.<br>Progresa con datos, no con suposiciones.</div></div>' +
+      '<div style="display:flex;flex-direction:column;align-items:center;margin-bottom:26px">' + brandMark(112) +
+      '<div style="font-size:14px;color:var(--text-secondary);text-align:center;margin-top:16px;line-height:1.5">Registra tus series y tu nutrición.<br>Progresa con datos, no con suposiciones.</div></div>' +
       '<button type="button" id="auth-google" style="' + oauthBtnStyle + '">' + GOOGLE_SVG + '<span>Continuar con Google</span></button>' +
       '<div style="display:flex;align-items:center;gap:12px;margin:14px 0 16px"><div style="flex:1;height:1px;background:var(--border-subtle)"></div><span style="font-size:12px;color:var(--text-tertiary)">o con email</span><div style="flex:1;height:1px;background:var(--border-subtle)"></div></div>' +
       '<form id="auth-form" autocomplete="on">' +

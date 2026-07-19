@@ -1,5 +1,5 @@
 /* Rep-Eat service worker — offline-first app shell + runtime font caching. */
-const VERSION = 'repeat-v2';
+const VERSION = 'repeat-v3';
 const APP_CACHE = 'repeat-app-' + VERSION;
 const RUNTIME_CACHE = 'repeat-runtime-' + VERSION;
 
@@ -16,7 +16,9 @@ const APP_SHELL = [
   './js/sync.js',
   './js/store.js',
   './js/app.js',
-  './icons/favicon.svg',
+  './icons/logo.png',
+  './icons/favicon.png',
+  './icons/icon-192.png',
 ];
 
 self.addEventListener('install', (event) => {
