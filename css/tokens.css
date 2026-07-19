@@ -1,0 +1,103 @@
+/* Rep-Eat design tokens — ported verbatim from the Rep-Eat Design System.
+   Colors, typography, spacing, radius, shadows. */
+:root {
+  /* neutrals */
+  --black-0: #0a0b0a;
+  --black-1: #111211;
+  --black-2: #181a18;
+  --grey-3: #232523;
+  --grey-4: #33362f;
+  --grey-5: #4a4d46;
+  --grey-6: #6b6e67;
+  --grey-7: #9a9d95;
+  --white-1: #e9ece6;
+  --white-0: #f5f7f1;
+  /* accents */
+  --lime-500: #c6ff3d;
+  --lime-600: #a8e022;
+  --lime-300: #dcffa0;
+  --lime-950: #1c2408;
+  --cyan-500: #00e5ff;
+  --cyan-600: #00b8cc;
+  --cyan-300: #8bf3ff;
+  --cyan-950: #062326;
+  --red-500: #ff5a4e;
+  --amber-500: #ffb020;
+  /* surfaces */
+  --bg-app: var(--black-0);
+  --bg-elevated: var(--black-1);
+  --bg-card: var(--black-2);
+  --bg-card-hover: #1f211f;
+  --bg-inset: #0f100f;
+  --border-subtle: #232523;
+  --border-default: #2d2f2b;
+  --border-strong: #414540;
+  /* text */
+  --text-primary: var(--white-0);
+  --text-secondary: #a3a69c;
+  --text-tertiary: #6b6e67;
+  --text-disabled: #454842;
+  /* semantic */
+  --accent-primary: var(--lime-500);
+  --accent-primary-hover: var(--lime-600);
+  --accent-primary-tint: var(--lime-950);
+  --accent-primary-on: var(--black-0);
+  --accent-secondary: var(--cyan-500);
+  --accent-secondary-hover: var(--cyan-600);
+  --accent-secondary-tint: var(--cyan-950);
+  --positive: var(--lime-500);
+  --negative: var(--red-500);
+  --warning: var(--amber-500);
+  --focus-ring: var(--lime-500);
+  /* type */
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-data: var(--font-mono);
+  --fs-data-xl: 64px;
+  --fs-data-lg: 44px;
+  --fs-data-md: 30px;
+  --fs-data-sm: 22px;
+  --fs-h1: 32px;
+  --fs-h2: 24px;
+  --fs-h3: 19px;
+  --fs-body: 16px;
+  --fs-body-sm: 14px;
+  --fs-caption: 12px;
+  --lh-tight: 1.05;
+  --lh-snug: 1.25;
+  --lh-normal: 1.5;
+  --ls-tight: -0.02em;
+  --ls-data: -0.01em;
+  --ls-wide: 0.04em;
+  /* spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+  --space-9: 48px;
+  --space-10: 64px;
+  --space-11: 80px;
+  --container-mobile: 390px;
+  --container-web: 1200px;
+  /* radius */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-pill: 999px;
+  --radius-focus: 10px;
+  /* shadows */
+  --shadow-card: 0 1px 0 rgba(255,255,255,0.03) inset, 0 8px 24px rgba(0,0,0,0.45);
+  --shadow-elevated: 0 16px 40px rgba(0,0,0,0.55);
+  --shadow-none: none;
+  --glow-accent: 0 0 0 1px rgba(198,255,61,0.3), 0 0 24px rgba(198,255,61,0.25);
+  --glow-accent-strong: 0 0 0 1.5px rgba(198,255,61,0.55), 0 0 40px rgba(198,255,61,0.4);
+  --transition-fast: 120ms cubic-bezier(.2,.8,.2,1);
+  --transition-base: 200ms cubic-bezier(.2,.8,.2,1);
+  --transition-spring: 340ms cubic-bezier(.34,1.56,.64,1);
+}
